@@ -7,6 +7,9 @@ import { getTableColAlignmentStyle } from "./../utils/table";
 import { getValidURL } from "./../utils/url";
 import type { ParserOptions, RendererInterface } from "./types";
 
+const decodeReferences = (text: string) =>
+	decode(text, { level: "html5", scope: "strict" });
+
 class Parser {
 	private renderer: RendererInterface;
 	private styles: MarkedStyles;
@@ -64,7 +67,11 @@ class Parser {
 				const styles = this.headingStylesMap[token.depth];
 
 				if (this.hasDuplicateTextChildToken(token)) {
-					return this.renderer.heading(token.text, styles, token.depth);
+					return this.renderer.heading(
+						decodeReferences(token.text),
+						styles,
+						token.depth,
+					);
 				}
 
 				const children = this._parse(token.tokens, styles);
@@ -136,10 +143,16 @@ class Parser {
 					color: this.styles.link?.color,
 					fontStyle: this.styles.link?.fontStyle,
 				};
-				const href = getValidURL(this.baseUrl, token.href);
+				const href = getValidURL(
+					this.baseUrl,
+					token.autolink ? token.href : decodeReferences(token.href),
+				);
 
-				if (this.hasDuplicateTextChildToken(token)) {
-					return this.renderer.link(token.text, href, linkStyle, token.title);
+				if (token.autolink || this.hasDuplicateTextChildToken(token)) {
+					const label = token.autolink
+						? token.text
+						: decodeReferences(token.text);
+					return this.renderer.link(label, href, linkStyle, token.title);
 				}
 
 				const children = this._parse(token.tokens, linkStyle);
@@ -159,7 +172,7 @@ class Parser {
 					...styles,
 				};
 				if (this.hasDuplicateTextChildToken(token)) {
-					return this.renderer.strong(token.text, boldStyle);
+					return this.renderer.strong(decodeReferences(token.text), boldStyle);
 				}
 
 				const children = this._parse(token.tokens, boldStyle);
@@ -171,14 +184,14 @@ class Parser {
 					...styles,
 				};
 				if (this.hasDuplicateTextChildToken(token)) {
-					return this.renderer.em(token.text, italicStyle);
+					return this.renderer.em(decodeReferences(token.text), italicStyle);
 				}
 
 				const children = this._parse(token.tokens, italicStyle);
 				return this.renderer.em(children, italicStyle);
 			}
 			case "codespan": {
-				return this.renderer.codespan(decode(token.text), {
+				return this.renderer.codespan(token.text, {
 					...(styles as TextStyle),
 					...this.styles.codespan,
 				});
@@ -192,17 +205,23 @@ class Parser {
 					...styles,
 				};
 				if (this.hasDuplicateTextChildToken(token)) {
-					return this.renderer.del(token.text, strikethroughStyle);
+					return this.renderer.del(
+						decodeReferences(token.text),
+						strikethroughStyle,
+					);
 				}
 
 				const children = this._parse(token.tokens, strikethroughStyle);
 				return this.renderer.del(children, strikethroughStyle);
 			}
 			case "text":
-				return this.renderer.text(token.raw, {
-					...this.styles.text,
-					...styles,
-				});
+				return this.renderer.text(
+					token.escaped ? token.raw : decodeReferences(token.raw),
+					{
+						...this.styles.text,
+						...styles,
+					},
+				);
 			case "html": {
 				return this.renderer.html(token.raw, {
 					...this.styles.text,
@@ -268,7 +287,7 @@ class Parser {
 					siblingNodes.push(this._parseToken(t));
 				} else if (t.type === "link" && t.tokens && t.tokens[0]) {
 					const imageToken = t.tokens[0] as Tokens.Image;
-					const href = getValidURL(this.baseUrl, t.href);
+					const href = getValidURL(this.baseUrl, decodeReferences(t.href));
 					siblingNodes.push(
 						this.renderer.linkImage(
 							href,
@@ -304,7 +323,8 @@ class Parser {
 		if (
 			token.tokens &&
 			token.tokens.length === 1 &&
-			token.tokens[0]?.type === "text"
+			token.tokens[0]?.type === "text" &&
+			!token.tokens[0].escaped
 		) {
 			return true;
 		}
