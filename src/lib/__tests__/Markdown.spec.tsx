@@ -1,7 +1,12 @@
-import { render, screen, waitFor } from "@testing-library/react-native";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react-native";
 import { Hooks, Tokenizer, type Tokens } from "marked";
 import React, { type ReactNode } from "react";
-import { Text, type TextStyle } from "react-native";
+import { Linking, Text, type TextStyle } from "react-native";
 import useMarkdown from "../../hooks/useMarkdown";
 import Markdown from "../Markdown";
 import Renderer from "../Renderer";
@@ -913,5 +918,76 @@ describe("Hooks", () => {
 		expect(emStrongMaskSpy).toHaveBeenCalledWith(md);
 		expect(screen.queryByText("Hello")).toBeTruthy();
 		expect(screen.queryByText("$$world$$")).toBeTruthy();
+	});
+});
+
+describe("Markdown character references", () => {
+	it("decodes plain and nested Markdown text once", async () => {
+		await render(
+			<Markdown
+				value={[
+					"AT&amp;T &copy; 2024 &#169;",
+					"# Fish &amp; Chips",
+					"**Bold &#xA9;** *Italic &copy;* ~~Deleted &copy;~~",
+					"- List &copy;",
+					"Column &copy; | Other\n--- | ---\nCell &amp; | Value",
+					String.raw`&amp;copy; &copy \&copy;`,
+				].join("\n\n")}
+			/>,
+		);
+
+		for (const text of [
+			"AT&T © 2024 ©",
+			"Fish & Chips",
+			"Bold ©",
+			"Italic ©",
+			"Deleted ©",
+			"List ©",
+			"Column ©",
+			"Cell &",
+			"&copy; &copy &copy;",
+		]) {
+			expect(screen.getByText(text)).toBeTruthy();
+		}
+	});
+
+	it("preserves literal references in inline and fenced code", async () => {
+		await render(
+			<Markdown value={"`inline &amp;`\n\n```\nblock &amp;\n```"} />,
+		);
+		expect(screen.getByText("inline &amp;")).toBeTruthy();
+		expect(screen.getByText("block &amp;")).toBeTruthy();
+	});
+
+	it("decodes explicit link destinations and preserves autolinks", async () => {
+		const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+		try {
+			await render(
+				<Markdown
+					baseUrl="https://example.com"
+					value={[
+						"[Q&amp;A](https://example.com/?a=1&amp;b=2)",
+						"[![Image](https://example.com/image.png)](/page?a=1&amp;b=%26)",
+						"<https://example.com/?a=1&amp;b=2>",
+					].join("\n\n")}
+				/>,
+			);
+
+			const [, linkedImage] = screen.getAllByRole("link");
+			if (!linkedImage) throw new Error("Expected a linked image");
+			await fireEvent.press(screen.getByText("Q&A"));
+			await fireEvent.press(linkedImage);
+			await fireEvent.press(
+				screen.getByText("https://example.com/?a=1&amp;b=2"),
+			);
+
+			expect(openURL.mock.calls).toEqual([
+				["https://example.com/?a=1&b=2"],
+				["https://example.com/page?a=1&b=%26"],
+				["https://example.com/?a=1&amp;b=2"],
+			]);
+		} finally {
+			openURL.mockRestore();
+		}
 	});
 });
