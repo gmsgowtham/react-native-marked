@@ -392,18 +392,6 @@ exports[`Blockquotes Blockquotes with Other Elements 1`] = `
                 {
                   "color": "#333333",
                   "fontSize": 16,
-                  "lineHeight": 24,
-                }
-              }
-            >
-               
-            </Text>
-            <Text
-              selectable={true}
-              style={
-                {
-                  "color": "#333333",
-                  "fontSize": 16,
                   "fontStyle": "italic",
                   "lineHeight": 24,
                 }
@@ -651,18 +639,6 @@ exports[`Blockquotes Blockquotes with Other Elements 1`] = `
             selectable={true}
             style={{}}
           >
-            <Text
-              selectable={true}
-              style={
-                {
-                  "color": "#333333",
-                  "fontSize": 16,
-                  "lineHeight": 24,
-                }
-              }
-            >
-               
-            </Text>
             <Text
               selectable={true}
               style={
