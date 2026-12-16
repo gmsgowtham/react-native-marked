@@ -60,7 +60,7 @@
 		"@biomejs/biome": "2.6.11",
 		"@commitlint/config-conventional": "21.3.0",
 		"@evilmartians/lefthook": "2.2.2",
-		"@react-native/babel-preset": "0.78.2",
+		"@react-native/babel-preset": "0.89.1",
 		"@release-it/conventional-changelog": "12.0.2",
 		"@testing-library/react-native": "14.1.1",
 		"@types/jest": "30.0.0",
